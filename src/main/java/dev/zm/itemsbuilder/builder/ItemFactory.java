@@ -141,7 +141,7 @@ public final class ItemFactory {
             meta.setUnbreakable(true);
         }
         if (definition.customModelData() != null) {
-            meta.setCustomModelData(definition.customModelData());
+            applyCustomModelData(meta, definition.customModelData());
         }
         ItemIdentityStore.writeSourceKey(plugin, meta, definition.sourceKey());
         if (definition.itemIdentifier() != null) {
@@ -154,11 +154,10 @@ public final class ItemFactory {
         if (definition.itemIdentifier() != null) {
             int maxUses = plugin.itemDataStore().getMaxUses(definition.itemIdentifier());
             if (maxUses > 0) {
-                dev.zm.itemsbuilder.listener.ItemActionListener actionListener =
-                        plugin.itemActionListener();
+                dev.zm.itemsbuilder.listener.ItemActionListener actionListener = plugin.itemActionListener();
                 if (actionListener != null) {
-                    List<dev.zm.itemsbuilder.listener.ItemActionListener.LoreTemplateLine> templates =
-                            actionListener.detectLoreTemplates(item);
+                    List<dev.zm.itemsbuilder.listener.ItemActionListener.LoreTemplateLine> templates = actionListener
+                            .detectLoreTemplates(item);
                     if (templates.isEmpty()) {
                         actionListener.stampUses(item, maxUses);
                     } else {
@@ -895,8 +894,31 @@ public final class ItemFactory {
         }
     }
 
+    private void applyCustomModelData(ItemMeta meta, int value) {
+        try {
+            java.lang.reflect.Method getter = meta.getClass().getMethod("getCustomModelDataComponent");
+            Object component = getter.invoke(meta);
+            java.lang.reflect.Method getFloats = component.getClass().getMethod("getFloats");
+            @SuppressWarnings("unchecked")
+            java.util.List<Float> floats = (java.util.List<Float>) getFloats.invoke(component);
+            floats.clear();
+            floats.add((float) value);
+            java.lang.reflect.Method setter = meta.getClass().getMethod("setCustomModelDataComponent",
+                    component.getClass().getInterfaces()[0]);
+            setter.invoke(meta, component);
+        } catch (Exception e) {
+            try {
+                java.lang.reflect.Method legacy = meta.getClass().getMethod("setCustomModelData", Integer.class);
+                legacy.invoke(meta, value);
+            } catch (Exception ex) {
+                plugin.getLogger().warning("Could not apply custom model data " + value + ": " + ex.getMessage());
+            }
+        }
+    }
+
     private static String stripLeadingHash(String hex) {
-        if (hex == null) return "";
+        if (hex == null)
+            return "";
         return hex.startsWith("#") ? hex.substring(1) : hex;
     }
 

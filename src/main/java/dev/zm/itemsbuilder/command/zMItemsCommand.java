@@ -905,44 +905,37 @@ public final class zMItemsCommand implements CommandExecutor, TabCompleter, List
             sender.sendMessage(plugin.language().message("no-permission"));
             return true;
         }
+
         if (!(sender instanceof Player player)) {
             sender.sendMessage(plugin.language().message("player-only"));
             return true;
         }
 
         ItemStack inHand = player.getInventory().getItemInMainHand();
+
         if (inHand == null || inHand.getType().isAir()) {
             sender.sendMessage(plugin.language().message("no-item-in-hand"));
             return true;
         }
 
         ItemMeta meta = inHand.getItemMeta();
-        if (meta == null)
-            return true;
 
-        boolean isGlowing = meta.hasItemFlag(ItemFlag.HIDE_ENCHANTS) && meta.hasEnchants();
+        if (meta == null) {
+            return true;
+        }
+
+        boolean isGlowing = meta.hasEnchantmentGlintOverride()
+                && Boolean.TRUE.equals(meta.getEnchantmentGlintOverride());
 
         if (isGlowing) {
-            meta.removeItemFlags(ItemFlag.HIDE_ENCHANTS);
-            meta.getEnchants().keySet().forEach(meta::removeEnchant);
+            meta.setEnchantmentGlintOverride(null);
             inHand.setItemMeta(meta);
+
             player.sendMessage(plugin.language().message("glow-removed"));
         } else {
-            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-            if (!meta.hasEnchants()) {
-                try {
-                    meta.addEnchant(Enchantment.LUCK, 1, true);
-                } catch (IllegalArgumentException ignored) {
-                    inHand.addUnsafeEnchantment(Enchantment.LUCK, 1);
-                    meta = inHand.getItemMeta();
-                    if (meta != null) {
-                        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-                    }
-                }
-            }
-            if (meta != null) {
-                inHand.setItemMeta(meta);
-            }
+            meta.setEnchantmentGlintOverride(true);
+            inHand.setItemMeta(meta);
+
             player.sendMessage(plugin.language().message("glow-added"));
         }
 

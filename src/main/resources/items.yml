@@ -381,8 +381,50 @@ items:
       - HIDE_ENCHANTS
     behavior-flags:
       - NO_CRAFT
-
+  fire_sword:
+    mode: single
+    material: NETHERITE_SWORD
+    custom_model_data: 20
+    name: '&fDagger of &8▸ {prefix_item}&r &7({primary_color}🗡&7)'
+    lore:
+    - ''
+    - ' {gradient:✎ Enchantments:}'
+    - '{enchants}'
+    - ''
+    - ' {gradient:👾 Powers:}'
+    - '   {secondary_color}+14 &fAttack Damage &7({secondary_color}🗡&7)'
+    - '   {secondary_color}+1.5 &fAttack Speed &7({secondary_color}🌊&7)'
+    - ''
+    - ' {gradient:⌛ Rarity:} {gradient:★★★★}'
+    - ''
+    unbreakable: true
+    enchants:
+      sharpness: 8
+      looting: 5
+      sweeping_edge: 3
+      fire_aspect: 2
+      unbreaking: 5
+      mending: 5
+    item-flags:
+    - HIDE_ATTRIBUTES
+    - HIDE_ENCHANTS
+    behavior-flags: []
+    attributes:
+      attack_damage:
+        attribute: ATTACK_DAMAGE
+        operation: ADD_NUMBER
+        slot: MAIN_HAND
+        amount: 0.14
+      attack_speed:
+        attribute: ATTACK_SPEED
+        operation: ADD_NUMBER
+        slot: MAIN_HAND
+        amount: 0.5
 groups:
+  fire:
+    items:
+    - fire_sword
+
   extra:
     items:
       - adam_apple
