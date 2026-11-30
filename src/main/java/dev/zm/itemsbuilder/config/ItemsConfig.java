@@ -48,6 +48,14 @@ public class ItemsConfig {
         return getFromItemsOrConfig("raritys", "rarity");
     }
 
+    public String resolveRarity(String rarityKey) {
+        if (rarityKey == null) {
+            return null;
+        }
+        ConfigurationSection raritysSection = getRaritysSection();
+        return raritysSection != null ? raritysSection.getString(rarityKey, rarityKey) : rarityKey;
+    }
+
     public ConfigurationSection getEstheticSection() {
         return getFromItemsOrConfig("esthetic", "display");
     }

@@ -53,6 +53,7 @@ public final class ItemFactory {
     }
 
     public List<ItemStack> create(ItemDefinition definition, ItemBuildContext context) {
+        ItemBuildContext effectiveContext = resolveEffectiveContext(definition, context);
         List<ItemStack> items = new ArrayList<>();
         ItemMode mode = definition.mode();
         if (mode == ItemMode.ARMOR_SET) {
@@ -64,7 +65,7 @@ public final class ItemFactory {
             for (ArmorPiece piece : selectedArmorPieces(definition)) {
                 String fullName = definition.baseMaterial() + "_" + piece.suffix();
                 ItemResolver.material(fullName)
-                        .map(material -> createConfiguredItem(material, definition, context, piece.name()))
+                        .map(material -> createConfiguredItem(material, definition, effectiveContext, piece.name()))
                         .ifPresent(items::add);
             }
             return items;
@@ -78,7 +79,7 @@ public final class ItemFactory {
             for (ToolPiece piece : selectedToolPieces(definition)) {
                 String fullName = definition.baseMaterial() + "_" + piece.suffix();
                 ItemResolver.material(fullName)
-                        .map(material -> createConfiguredItem(material, definition, context, piece.name()))
+                        .map(material -> createConfiguredItem(material, definition, effectiveContext, piece.name()))
                         .ifPresent(items::add);
             }
             return items;
@@ -90,12 +91,20 @@ public final class ItemFactory {
         }
 
         ItemResolver.material(definition.material())
-                .map(material -> createConfiguredItem(material, definition, context, null))
+                .map(material -> createConfiguredItem(material, definition, effectiveContext, null))
                 .ifPresentOrElse(
                         items::add,
                         () -> plugin.getLogger().warning(
                                 "Invalid material for item: " + definition.id() + " -> " + definition.material()));
         return items;
+    }
+
+    private ItemBuildContext resolveEffectiveContext(ItemDefinition definition, ItemBuildContext context) {
+        String itemRarity = definition.rarity();
+        if (itemRarity == null || itemRarity.isBlank()) {
+            return context;
+        }
+        return context.withRarityText(plugin.itemsConfig().resolveRarity(itemRarity));
     }
 
     private ItemStack createConfiguredItem(Material material, ItemDefinition definition, ItemBuildContext context,

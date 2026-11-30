@@ -118,7 +118,7 @@ public final class ItemEnchantLoreManager {
         }
 
         String enchantDisplayName = normalizePlain(languageManager.enchantName(enchantKey));
-        List<Integer> matchingIndices = findMatchingIndices(lore, enchantDisplayName, item);
+        List<Integer> matchingIndices = findMatchingIndices(lore, enchantDisplayName);
         boolean changed = false;
 
         if (level == 0) {
@@ -142,15 +142,18 @@ public final class ItemEnchantLoreManager {
             if (resolvedLine == null) {
                 resolvedLine = renderEnchantLine(meta, enchantKey, level);
             }
-            lore.set(firstIndex, resolvedLine);
-            changed = true;
+            if (!resolvedLine.equals(lore.get(firstIndex))) {
+                lore.set(firstIndex, resolvedLine);
+                changed = true;
+            }
             for (int i = matchingIndices.size() - 1; i >= 1; i--) {
                 lore.remove((int) matchingIndices.get(i));
+                changed = true;
             }
             return changed;
         }
 
-        int insertIndex = determineInsertIndex(item, meta, lore);
+        int insertIndex = determineInsertIndex(meta, lore);
         insertIndex = Math.max(0, Math.min(insertIndex, lore.size()));
         Component resolvedLine = renderEnchantLine(meta, enchantKey, level);
         lore.add(insertIndex, resolvedLine);
@@ -159,9 +162,13 @@ public final class ItemEnchantLoreManager {
 
     private Component renderEnchantLine(ItemMeta meta, String enchantKey, int level) {
         org.bukkit.configuration.ConfigurationSection esthetic = plugin.itemsConfig().getEstheticSection();
-        String enchantTemplate = esthetic != null ? esthetic.getString("enchant-format", "{enchant_name} {level}") : "{enchant_name} {level}";
-        String primaryHex = resolvePrefixPrimaryHex(meta);
-        String secondaryHex = resolvePrefixSecondaryHex(meta);
+        String enchantTemplate = esthetic != null ? esthetic.getString("enchant-format", "{enchant_name} {level}")
+                : "{enchant_name} {level}";
+        List<String> gradientColors = resolvePrefixGradientColors(meta);
+        String primaryHex = gradientColors.isEmpty() ? "FFFFFF" : gradientColors.get(0);
+        String secondaryHex = gradientColors.size() >= 2
+                ? gradientColors.get(1)
+                : ColorUtils.secondaryFrom(primaryHex, plugin.settings().secondaryColorMode());
 
         Map<String, String> placeholders = Map.of(
                 "enchant_name", languageManager.enchantName(enchantKey),
@@ -172,11 +179,12 @@ public final class ItemEnchantLoreManager {
                 "color_secundario", "<#" + secondaryHex + ">");
 
         String replaced = PlaceholderUtils.replace(enchantTemplate, placeholders);
-        replaced = PlaceholderUtils.replaceGradients(replaced, resolvePrefixGradientColors(meta));
+        replaced = PlaceholderUtils.replaceGradients(replaced, gradientColors);
         return TextUtils.toItemComponent(replaced);
     }
 
-    private Component preserveExistingEnchantColors(Component existingLine, String currentEnchantName, String enchantKey,
+    private Component preserveExistingEnchantColors(Component existingLine, String currentEnchantName,
+            String enchantKey,
             int newLevel) {
         if (existingLine == null || currentEnchantName == null || currentEnchantName.isBlank()) {
             return null;
@@ -189,7 +197,7 @@ public final class ItemEnchantLoreManager {
 
         TextView view = buildTextView(raw);
         String plainLower = view.plain.toLowerCase(Locale.ROOT);
-        String enchantLower = normalizePlain(currentEnchantName);
+        String enchantLower = normalizePlain(ColorUtils.stripColorCodes(currentEnchantName));
         int nameStart = plainLower.indexOf(enchantLower);
         if (nameStart < 0) {
             return null;
@@ -198,6 +206,13 @@ public final class ItemEnchantLoreManager {
         int levelStart = nameEnd;
         while (levelStart < view.plain.length() && Character.isWhitespace(view.plain.charAt(levelStart))) {
             levelStart++;
+        }
+        if (levelStart < view.plain.length()
+                && (view.plain.charAt(levelStart) == ':' || view.plain.charAt(levelStart) == '-')) {
+            levelStart++;
+            while (levelStart < view.plain.length() && Character.isWhitespace(view.plain.charAt(levelStart))) {
+                levelStart++;
+            }
         }
         if (levelStart >= view.plain.length()) {
             return null;
@@ -252,31 +267,26 @@ public final class ItemEnchantLoreManager {
         return TextUtils.toItemComponent(rebuilt.toString());
     }
 
-    private int determineInsertIndex(ItemStack item, ItemMeta meta, List<Component> lore) {
-        int templateIndex = resolveTemplateInsertIndex(item);
+    private int determineInsertIndex(ItemMeta meta, List<Component> lore) {
+        // Find where the last known enchant line sits in the current live lore.
+        // We use the actual lore content rather than the template index to avoid
+        // mismatches caused by expanded {enchants} placeholders and attribute lines.
         int lastEnchantIndex = -1;
         Set<String> currentEnchantNames = currentEnchantNames(meta);
-        if (currentEnchantNames.isEmpty()) {
-            return templateIndex >= 0 ? templateIndex : lore.size();
-        }
 
-        int searchStart = Math.max(0, templateIndex);
-        for (int i = 0; i < lore.size(); i++) {
-            if (i < searchStart) {
-                continue;
-            }
-            String plainLine = normalizePlain(lore.get(i));
-            for (String enchantName : currentEnchantNames) {
-                if (!enchantName.isBlank() && matchesEnchantToken(plainLine, enchantName)) {
-                    lastEnchantIndex = i;
-                    break;
+        if (!currentEnchantNames.isEmpty()) {
+            for (int i = 0; i < lore.size(); i++) {
+                String plainLine = normalizePlain(lore.get(i));
+                for (String enchantName : currentEnchantNames) {
+                    if (!enchantName.isBlank() && matchesEnchantToken(plainLine, enchantName)) {
+                        lastEnchantIndex = i;
+                        break;
+                    }
                 }
             }
         }
 
-        if (templateIndex >= 0) {
-            return lastEnchantIndex >= templateIndex ? lastEnchantIndex + 1 : templateIndex;
-        }
+        // Fall back to end-of-lore when no existing enchant line found.
         return lastEnchantIndex >= 0 ? lastEnchantIndex + 1 : lore.size();
     }
 
@@ -323,30 +333,14 @@ public final class ItemEnchantLoreManager {
         return null;
     }
 
-    private List<Integer> findMatchingIndices(List<Component> lore, String enchantDisplayName, ItemStack item) {
+    private List<Integer> findMatchingIndices(List<Component> lore, String enchantDisplayName) {
         if (lore.isEmpty() || enchantDisplayName.isBlank()) {
             return List.of();
         }
 
-        int startIndex = Math.max(0, resolveTemplateInsertIndex(item));
+        // Always scan the entire lore. The template insert-index is only used for
+        // deciding WHERE to add a new line, not for restricting WHERE to find one.
         List<Integer> indices = new ArrayList<>();
-        for (int i = 0; i < lore.size(); i++) {
-            if (i < startIndex) {
-                continue;
-            }
-            String plainLine = normalizePlain(lore.get(i));
-            if (matchesEnchantToken(plainLine, enchantDisplayName)) {
-                indices.add(i);
-            }
-        }
-        if (!indices.isEmpty()) {
-            return indices;
-        }
-
-        if (startIndex <= 0) {
-            return indices;
-        }
-
         for (int i = 0; i < lore.size(); i++) {
             String plainLine = normalizePlain(lore.get(i));
             if (matchesEnchantToken(plainLine, enchantDisplayName)) {
@@ -425,9 +419,11 @@ public final class ItemEnchantLoreManager {
     }
 
     private boolean matchesEnchantToken(String plainLine, String enchantDisplayName) {
-        if (plainLine.isEmpty() || enchantDisplayName.isEmpty()) return false;
+        if (plainLine.isEmpty() || enchantDisplayName.isEmpty())
+            return false;
         int idx = plainLine.indexOf(enchantDisplayName);
-        if (idx < 0) return false;
+        if (idx < 0)
+            return false;
         boolean startOk = idx == 0 || !Character.isLetterOrDigit(plainLine.charAt(idx - 1));
         int endIdx = idx + enchantDisplayName.length();
         boolean endOk = endIdx >= plainLine.length() || !Character.isLetterOrDigit(plainLine.charAt(endIdx));

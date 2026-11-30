@@ -41,6 +41,7 @@ items:
     mode: single
     material: PLAYER_HEAD
     display-type: "Casco"
+    rarity: special
     name: "&f{item_type} &8▸ {prefix_item}"
     lore:
       - ""

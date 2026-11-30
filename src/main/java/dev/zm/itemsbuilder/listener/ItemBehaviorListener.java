@@ -8,11 +8,14 @@ import dev.zm.itemsbuilder.util.ItemEnchantLoreManager;
 import dev.zm.itemsbuilder.util.ItemFlagStore;
 import dev.zm.itemsbuilder.util.ItemIdentityStore;
 import dev.zm.itemsbuilder.zMItemsBuilder;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -31,8 +34,10 @@ import org.bukkit.event.inventory.PrepareSmithingEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.inventory.AnvilInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -205,12 +210,67 @@ public final class ItemBehaviorListener implements Listener {
         ItemStack currentResult = event.getResult();
         if (currentResult == null || currentResult.getType().isAir())
             return;
-        ItemStack result = currentResult.clone();
-        if (ItemIdentityStore.readSourceKey(plugin, result) == null)
+
+        // Only process plugin items
+        ItemStack firstSlot = event.getInventory().getItem(0);
+        if (firstSlot == null || ItemIdentityStore.readSourceKey(plugin, firstSlot) == null)
             return;
-        if (enchantLoreManager.syncEnchantLore(result)) {
-            event.setResult(result);
+
+        ItemStack result = currentResult.clone();
+        ItemMeta resultMeta = result.getItemMeta();
+        if (resultMeta == null)
+            return;
+
+        // Minecraft's anvil caps enchantment levels to vanilla max when combining items.
+        // We preserve the original plugin item's enchant levels and only apply the
+        // difference brought by the second slot (or a rename — in which case there
+        // are no enchant changes).
+        java.util.Map<org.bukkit.enchantments.Enchantment, Integer> originalEnchants =
+                firstSlot.getItemMeta() != null ? firstSlot.getItemMeta().getEnchants() : java.util.Map.of();
+        java.util.Map<org.bukkit.enchantments.Enchantment, Integer> resultEnchants =
+                new java.util.HashMap<>(resultMeta.getEnchants());
+
+        // Figure out which enchants were added/changed by the second slot
+        ItemStack secondSlot = event.getInventory().getItem(1);
+        java.util.Map<org.bukkit.enchantments.Enchantment, Integer> addedEnchants = new java.util.HashMap<>();
+        if (secondSlot != null && !secondSlot.getType().isAir() && secondSlot.hasItemMeta()) {
+            addedEnchants.putAll(secondSlot.getItemMeta().getEnchants());
         }
+
+        boolean modified = false;
+        for (java.util.Map.Entry<org.bukkit.enchantments.Enchantment, Integer> entry : originalEnchants.entrySet()) {
+            org.bukkit.enchantments.Enchantment enc = entry.getKey();
+            int originalLevel = entry.getValue();
+            Integer resultLevel = resultEnchants.get(enc);
+            Integer addedLevel = addedEnchants.get(enc);
+
+            if (addedLevel != null) {
+                // This enchant was on both items — MC combined them (possibly capping).
+                // Use the higher of: original level, combined level, added level.
+                int combined = Math.max(originalLevel, addedLevel);
+                if (resultLevel == null || combined > resultLevel) {
+                    resultMeta.addEnchant(enc, combined, true);
+                    modified = true;
+                }
+            } else {
+                // Enchant was only on the original item — MC may have capped it.
+                // Restore to the original level.
+                if (resultLevel == null || originalLevel > resultLevel) {
+                    resultMeta.addEnchant(enc, originalLevel, true);
+                    modified = true;
+                }
+            }
+        }
+
+        if (modified) {
+            result.setItemMeta(resultMeta);
+        }
+
+        // Sync the lore to reflect the final enchant levels on the result item.
+        if (!enchantLoreManager.syncEnchantLore(result) && !modified) {
+            return;
+        }
+        event.setResult(result);
     }
 
     @EventHandler(ignoreCancelled = true)

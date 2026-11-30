@@ -36,10 +36,7 @@ public final class ItemBundleBuilder {
             String secondaryHex,
             List<String> prefixGradientColors,
             OfflinePlayer player) {
-        org.bukkit.configuration.ConfigurationSection raritysSection = plugin.itemsConfig().getRaritysSection();
-        String rarity = raritysSection != null
-                ? raritysSection.getString(kitDefinition.rarity(), kitDefinition.rarity())
-                : kitDefinition.rarity();
+        String rarity = plugin.itemsConfig().resolveRarity(kitDefinition.rarity());
         ItemBuildContext context = new ItemBuildContext(
                 kitDefinition.id(),
                 rarity,

@@ -15,6 +15,7 @@ public record ItemDefinition(
     String headBase64,
     String displayName,
     String displayType,
+    String rarity,
     List<String> lore,
     boolean loreDefined,
     Map<String, EnchantLevelRule> enchantments,
@@ -33,6 +34,7 @@ public record ItemDefinition(
 ) {
 
     public ItemDefinition {
+        rarity = (rarity == null || rarity.trim().isEmpty()) ? null : rarity.trim();
         lore = lore == null ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(lore));
         enchantments = enchantments == null
             ? Collections.emptyMap()

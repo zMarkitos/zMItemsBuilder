@@ -3,6 +3,7 @@ package dev.zm.itemsbuilder.builder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import org.bukkit.OfflinePlayer;
 
 public record ItemBuildContext(
@@ -22,5 +23,23 @@ public record ItemBuildContext(
         prefixGradientColors = prefixGradientColors == null
             ? Collections.emptyList()
             : Collections.unmodifiableList(new ArrayList<>(prefixGradientColors));
+    }
+
+    public ItemBuildContext withRarityText(String rarityText) {
+        if (Objects.equals(this.rarityText, rarityText)) {
+            return this;
+        }
+        return new ItemBuildContext(
+            kitId,
+            rarityText,
+            level,
+            headTextureKey,
+            prefixRaw,
+            prefixMiniMessage,
+            primaryHex,
+            secondaryHex,
+            prefixGradientColors,
+            player
+        );
     }
 }

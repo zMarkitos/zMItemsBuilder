@@ -170,6 +170,7 @@ public final class ItemRegistry {
                 null,
                 null,
                 null,
+                null,
                 List.of(),
                 false,
                 parseLegacyEnchantments(section),
@@ -204,6 +205,7 @@ public final class ItemRegistry {
         String headBase64 = section.getString("base64");
         String displayName = section.getString("name");
         String displayType = section.getString("display-type", section.getString("item-type"));
+        String rarity = section.getString("rarity");
         boolean loreDefined = section.contains("lore");
         List<String> lore = section.getStringList("lore");
         Map<String, EnchantLevelRule> enchantments = parseEnchantments(section.getConfigurationSection("enchants"));
@@ -234,6 +236,7 @@ public final class ItemRegistry {
                 headBase64,
                 displayName,
                 displayType,
+                rarity,
                 lore,
                 loreDefined,
                 enchantments,

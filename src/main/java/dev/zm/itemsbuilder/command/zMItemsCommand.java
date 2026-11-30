@@ -1744,7 +1744,7 @@ public final class zMItemsCommand implements CommandExecutor, TabCompleter, List
 
             ItemDefinition def = optionalItem.get();
             dev.zm.itemsbuilder.builder.ItemBuildContext ctx = new dev.zm.itemsbuilder.builder.ItemBuildContext(
-                    itemId, prefix, 1, null, "", prefixMiniMessage, primaryHex, secondaryHex, gradientColors, target);
+                    itemId, "", 1, null, "", prefixMiniMessage, primaryHex, secondaryHex, gradientColors, target);
             List<ItemStack> built = plugin.itemBundleBuilder().itemFactory().create(def, ctx);
             if (built.isEmpty()) {
                 sender.sendMessage(plugin.language().message("give-item-not-found", Map.of("item", itemId)));
